@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -105,6 +106,27 @@ final class FrameworkProblemeTest extends TestCase
 PHP);
     }
 
+    /** Fixture mit genau einem PHPUnit-eigenen Problem (Exit-Code 0). */
+    private static function einzelProblem(string $ordner, string $methode, string $text): void
+    {
+        mkdir(self::$fixture.'/tests/'.$ordner, 0777, true);
+        file_put_contents(self::$fixture.'/tests/'.$ordner.'/EinzelProblemTest.php', <<<PHP
+<?php
+use PHPUnit\Event\Facade;
+use PHPUnit\Framework\TestCase;
+
+final class EinzelProblemTest extends TestCase
+{
+    public function test_einzel(): void
+    {
+        \$test = (new ReflectionMethod(TestCase::class, 'valueObjectForEvents'))->invoke(\$this);
+        Facade::emitter()->{$methode}(\$test, '{$text}');
+        \$this->assertTrue(true);
+    }
+}
+PHP);
+    }
+
     public static function tearDownAfterClass(): void
     {
         if (str_contains(self::$fixture, 'pao-warnungen-')) {
@@ -158,6 +180,45 @@ PHP);
             $this->assertStringContainsString($text, (string) $neu['phpunit_'.$art.'_details'][0]['message']);
             $this->assertStringContainsString('FrameworkProblemeTest::', (string) $neu['phpunit_'.$art.'_details'][0]['test']);
         }
+    }
+
+    /** @return array<string, array{string, string, string}> */
+    public static function einzelProbleme(): array
+    {
+        return [
+            'deprecation' => ['einzel_deprecation', 'testTriggeredPhpunitDeprecation', 'deprecations'],
+            'notice' => ['einzel_notice', 'testTriggeredPhpunitNotice', 'notices'],
+        ];
+    }
+
+    // AK: AK4
+    #[DataProvider('einzelProbleme')]
+    public function test_einzelnes_phpunit_problem_ohne_fehlerstatus_erscheint_mit_result_passed(string $ordner, string $methode, string $art): void
+    {
+        self::einzelProblem($ordner, $methode, 'Einzel-Text');
+
+        $lauf = $this->phpunit($ordner, ['CLAUDECODE' => '1']);
+        $zeilen = $this->jsonZeilen($lauf['stdout']);
+
+        // Aufbau greift: Exit 0 und pao-Zeile mit passed
+        $this->assertSame(0, $lauf['exit'], $lauf['stdout'].$lauf['stderr']);
+        $this->assertGreaterThanOrEqual(1, count($zeilen), $lauf['stdout']);
+        $this->assertSame('passed', $zeilen[0]['json']['result'] ?? null);
+
+        // Zusatzzeile trotz Exit 0
+        $this->assertCount(2, $zeilen, 'Zusatzzeile fehlt bei Exit-Code 0, Ausgabe: '.$lauf['stdout']);
+        $neu = $zeilen[1]['json'];
+        $this->assertSame('passed', $neu['result'] ?? null);
+        $this->assertSame(1, $neu['phpunit_'.$art] ?? null);
+        $this->assertCount(1, $neu['phpunit_'.$art.'_details'] ?? []);
+        $this->assertStringContainsString('Einzel-Text', (string) $neu['phpunit_'.$art.'_details'][0]['message']);
+        $this->assertStringContainsString('EinzelProblemTest::', (string) $neu['phpunit_'.$art.'_details'][0]['test']);
+
+        // Gegenprobe: PHPUnit-Warnung (Exit 1) -> result failed
+        $warn = $this->phpunit('warnung', ['CLAUDECODE' => '1']);
+        $this->assertSame(1, $warn['exit']);
+        $letzte = $this->jsonZeilen($warn['stdout']);
+        $this->assertSame('failed', end($letzte)['json']['result'] ?? null);
     }
 
     // AK: AK5
