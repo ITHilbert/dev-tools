@@ -72,7 +72,7 @@ dev-tools lädt deshalb über `autoload.files` die Datei `src/autoload.php`. Ein
 - Probleme des Runners selbst (z. B. eine veraltete CLI-Option) stehen in `phpunit_runner_deprecations`, `phpunit_runner_notices`, `phpunit_runner_warnings`, jeweils mit `…_details` (nur `message`, kein `test`); die Zahl nennt die Meldungen.
 - Die Zeile erscheint bei jedem PHPUnit-eigenen Problem, auch wenn der Lauf mit Exit-Code 0 endet (z. B. eine Deprecation oder Notice mit Standardkonfiguration).
 - `result` folgt dem Exit-Code von PHPUnit: `failed` bei Exit-Code ungleich 0, sonst `passed`. PHPUnit berechnet den Code über `ShellExitCodeCalculator`. Klappt diese Berechnung nicht, gilt `failed`.
-- Keine Ausgabe bei grünen Läufen, außerhalb von Agenten-Sitzungen, außerhalb von PHPUnit (z. B. `php artisan about`), bei `--help`, `--version`, `worker` und bei Parallelläufen (`--parallel`, paratest). Der Exit-Code bleibt unverändert, Fehler der Datei brechen keinen Lauf ab und landen nur im PHP-Fehlerprotokoll.
+- Keine Ausgabe bei grünen Läufen, außerhalb von Agenten-Sitzungen, außerhalb von PHPUnit (z. B. `php artisan about`), bei `--help`, `--version` und `worker`. Parallelläufe (`php artisan test --parallel`, paratest) geben die Zeile ebenfalls aus, einmal aus dem Hauptprozess mit den zusammengeführten Ergebnissen aller Worker. Der Exit-Code bleibt unverändert, Fehler der Datei brechen keinen Lauf ab und landen nur im PHP-Fehlerprotokoll.
 
 **Entfernen**, sobald laravel/pao PHPUnit-eigene Probleme selbst meldet (der Upstream-Fix läuft separat): `src/` und den Block `autoload` aus `composer.json` löschen, `type` wieder auf `metapackage` setzen, pao-Untergrenze anheben, neuer Tag.
 
