@@ -1,6 +1,6 @@
 # ithilbert/dev-tools
 
-Sammelpaket (Composer-Metapackage) mit den gemeinsamen Entwicklerwerkzeugen aller Laravel-Projekte der IT-Hilbert GmbH. Es enthält keinen Code, nur Abhängigkeiten mit zentral gepflegten Versionen.
+Sammelpaket mit den gemeinsamen Entwicklerwerkzeugen aller Laravel-Projekte der IT-Hilbert GmbH. Im Kern bündelt es Abhängigkeiten mit zentral gepflegten Versionen. Dazu kommt eine kleine Ergänzung für die Testausgabe in Agenten-Sitzungen (siehe „Agenten-Ausgabe: PHPUnit-Probleme“). Deshalb ist das Paket seit #2286 eine `library` und kein Metapackage mehr.
 
 **Nur für Laravel 13.** Ältere Laravel-Versionen sind per `conflict` ausgeschlossen.
 
@@ -57,6 +57,23 @@ PHPUnit 12 (ab 12.5.14) und PHPUnit 13 sind zugelassen. Welche Version installie
 - PHPUnit 13 läuft damit mit paratest 7.26.0, also PHPUnit 13.4.x. PHPUnit 12 ist nicht betroffen (paratest 7.20).
 - Nachteil: Der Sicherheitsfix aus paratest 7.26.1 fehlt (Worker-Dateien in einem privaten Ordner je Lauf). Er betrifft nur Rechner, auf denen mehrere Benutzer arbeiten. dev-tools läuft nur auf Entwicklerrechnern.
 - Aufheben, sobald eine laravel/pao-Version `runTmpDir` unterstützt: `conflict` hier entfernen, pao-Untergrenze auf diese Version setzen, neuer Tag.
+
+## Agenten-Ausgabe: PHPUnit-Probleme
+
+laravel/pao ersetzt in Agenten-Sitzungen (`CLAUDECODE`, `AI_AGENT` …) die PHPUnit-Ausgabe durch eine JSON-Zeile. PHPUnit-eigene Warnungen, Deprecations, Notices und Errors übergeht pao dabei. Ein Beispiel ist ein Data Provider, der mehr Argumente liefert, als die Testmethode nimmt. Die pao-Zeile meldet dann `"result":"passed"`, PHPUnit endet aber mit Exit-Code 1. Agenten halten den roten Lauf für grün (#2286).
+
+dev-tools lädt deshalb über `autoload.files` die Datei `src/autoload.php`. Einen Eintrag in der `phpunit.xml` braucht das Projekt nicht. In Agenten-Sitzungen gilt dieselbe Erkennung wie bei pao, `PAO_FORCE` und `PAO_DISABLE` werden beachtet. Die Datei hängt an das Ende des PHPUnit-Laufs eine zweite JSON-Zeile, direkt nach der pao-Zeile:
+
+```json
+{"tool":"phpunit","result":"failed","phpunit_warnings":1,"phpunit_warning_details":[{"test":"BeispielTest::test_x","message":"Data set #0 provided by BeispielTest::daten has more arguments (2) than the test method accepts (1)"}],"hinweis":"…"}
+```
+
+- Felder je Art nur, wenn sie vorkommt: `phpunit_warnings` + `phpunit_warning_details`, `phpunit_deprecations` + `phpunit_deprecations_details`, `phpunit_notices` + `phpunit_notices_details`, `phpunit_errors` + `phpunit_errors_details`. Die Zahl nennt die betroffenen Tests, die Details enthalten je Meldung `test` und `message`.
+- Die Zeile erscheint bei jedem PHPUnit-eigenen Problem, auch wenn der Lauf mit Exit-Code 0 endet (z. B. eine Deprecation oder Notice mit Standardkonfiguration).
+- `result` folgt dem Exit-Code von PHPUnit: `failed` bei Exit-Code ungleich 0, sonst `passed`. PHPUnit berechnet den Code über `ShellExitCodeCalculator`. Klappt diese Berechnung nicht, gilt `failed`.
+- Keine Ausgabe bei grünen Läufen, außerhalb von Agenten-Sitzungen, außerhalb von PHPUnit (z. B. `php artisan about`), bei `--help`, `--version`, `worker` und bei Parallelläufen (`--parallel`, paratest). Der Exit-Code bleibt unverändert, Fehler der Datei brechen keinen Lauf ab und landen nur im PHP-Fehlerprotokoll.
+
+**Entfernen**, sobald laravel/pao PHPUnit-eigene Probleme selbst meldet (der Upstream-Fix läuft separat): `src/` und den Block `autoload` aus `composer.json` löschen, `type` wieder auf `metapackage` setzen, pao-Untergrenze anheben, neuer Tag.
 
 ## Aktualisieren
 
