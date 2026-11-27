@@ -18,3 +18,5 @@ Review: ausstehend (am Ende des Stapels)
 Stand: T1 umgesetzt, GATE grün, Review am Ende.
 
 Review 0/2: 1 muss, 1 sollte, 3 kann (nicht freigegeben, AK4: Zeile nur bei Exit ≠ 0; Behebung: Zeile bei jedem PHPUnit-Problem, result nach Exit-Code). Sollte → Folge-Task #2434.
+
+Korrektur nach Review 0/2: Zeile bei jedem PHPUnit-Problem, result nach Exit-Code; Tests 7/7 grün. Nachprüfung (Review 1/2) folgt am Stapelende zusammen mit #2298.

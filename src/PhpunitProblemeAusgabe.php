@@ -24,7 +24,7 @@ final class PhpunitProblemeAusgabe
     /** Binaries, deren Lauf PHPUnit-Events im eigenen Prozess auslöst. */
     private const BINARIES = ['phpunit', 'pest'];
 
-    private const AUSGESCHLOSSENE_ARGUMENTE = ['--version', '-V', '--help', '-h', 'worker', '--parallel', '-p'];
+    private const AUSGESCHLOSSENE_ARGUMENTE = ['--version', '-V', '--help', '-h', 'worker', '--parallel'];
 
     /**
      * Ergebnis-Schlüssel => Name der Getter-Methode von TestResult.
@@ -104,19 +104,27 @@ final class PhpunitProblemeAusgabe
         $result = TestResultFacade::result();
         $zeile = self::zeile($result);
 
-        if ($zeile === null || self::exitCode($result) === 0) {
+        if ($zeile === null) {
             return;
         }
+
+        $fehlgeschlagen = self::exitCode($result) !== 0;
+        $zeile['result'] = $fehlgeschlagen ? 'failed' : 'passed';
+        $zeile['hinweis'] = $fehlgeschlagen
+            ? 'PHPUnit hat eigene Probleme gemeldet (Exit-Code nicht 0); die pao-Zeile davor zeigt sie nicht.'
+            : 'PHPUnit hat eigene Probleme gemeldet, der Exit-Code ist 0; die pao-Zeile davor zeigt sie nicht.';
 
         fwrite(STDOUT, json_encode($zeile, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR).PHP_EOL);
     }
 
     /**
+     * `result` setzt ausgeben() nach dem Exit-Code; der Platzhalter hält die Schlüsselreihenfolge.
+     *
      * @return array<string, mixed>|null null, wenn PHPUnit keine eigenen Probleme gemeldet hat
      */
     private static function zeile(TestResult $result): ?array
     {
-        $zeile = ['tool' => 'phpunit', 'result' => 'failed'];
+        $zeile = ['tool' => 'phpunit', 'result' => null];
 
         foreach (self::ARTEN as $art => $methode) {
             /** @var array<string, list<object>> $eventsJeTest */
@@ -144,8 +152,6 @@ final class PhpunitProblemeAusgabe
         if (count($zeile) === 2) {
             return null;
         }
-
-        $zeile['hinweis'] = 'PHPUnit hat eigene Probleme gemeldet (Exit-Code nicht 0); die pao-Zeile davor zeigt sie nicht.';
 
         return $zeile;
     }
