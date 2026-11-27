@@ -69,6 +69,7 @@ dev-tools lädt deshalb über `autoload.files` die Datei `src/autoload.php`. Ein
 ```
 
 - Felder je Art nur, wenn sie vorkommt: `phpunit_warnings` + `phpunit_warning_details`, `phpunit_deprecations` + `phpunit_deprecations_details`, `phpunit_notices` + `phpunit_notices_details`, `phpunit_errors` + `phpunit_errors_details`. Die Zahl nennt die betroffenen Tests, die Details enthalten je Meldung `test` und `message`.
+- Probleme des Runners selbst (z. B. eine veraltete CLI-Option) stehen in `phpunit_runner_deprecations`, `phpunit_runner_notices`, `phpunit_runner_warnings`, jeweils mit `…_details` (nur `message`, kein `test`); die Zahl nennt die Meldungen.
 - Die Zeile erscheint bei jedem PHPUnit-eigenen Problem, auch wenn der Lauf mit Exit-Code 0 endet (z. B. eine Deprecation oder Notice mit Standardkonfiguration).
 - `result` folgt dem Exit-Code von PHPUnit: `failed` bei Exit-Code ungleich 0, sonst `passed`. PHPUnit berechnet den Code über `ShellExitCodeCalculator`. Klappt diese Berechnung nicht, gilt `failed`.
 - Keine Ausgabe bei grünen Läufen, außerhalb von Agenten-Sitzungen, außerhalb von PHPUnit (z. B. `php artisan about`), bei `--help`, `--version`, `worker` und bei Parallelläufen (`--parallel`, paratest). Der Exit-Code bleibt unverändert, Fehler der Datei brechen keinen Lauf ab und landen nur im PHP-Fehlerprotokoll.

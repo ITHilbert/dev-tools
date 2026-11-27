@@ -275,7 +275,7 @@ PHP);
     {
         return self::ausfuehren([
             PHP_BINARY, self::$paket.'/vendor/bin/phpunit',
-            '-c', self::$fixture.'/phpunit.xml', '--do-not-cache-result', self::$fixture.'/tests/'.$ordner,
+            '-c', self::$fixture.'/phpunit.xml', '--do-not-record-test-run-history', self::$fixture.'/tests/'.$ordner,
         ], $env);
     }
 
