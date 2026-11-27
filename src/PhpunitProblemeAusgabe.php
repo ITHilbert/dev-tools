@@ -21,8 +21,8 @@ use Throwable;
  */
 final class PhpunitProblemeAusgabe
 {
-    /** Binaries, deren Lauf PHPUnit-Events im eigenen Prozess auslöst. */
-    private const BINARIES = ['phpunit', 'pest'];
+    /** Binaries; paratest nur im Hauptprozess (Ergebnis der Worker). */
+    private const BINARIES = ['phpunit', 'pest', 'paratest'];
 
     private const AUSGESCHLOSSENE_ARGUMENTE = ['--version', '-V', '--help', '-h', 'worker', '--parallel'];
 
@@ -76,6 +76,12 @@ final class PhpunitProblemeAusgabe
 
         $pid = getmypid();
 
+        if (basename((string) $argv[0]) === 'paratest') {
+            self::fuerParatestRegistrieren($pid);
+
+            return;
+        }
+
         EventFacade::instance()->registerSubscriber(new AusfuehrungBeendetSubscriber(
             static function () use ($pid): void {
                 // Erst hier registriert, damit die Zeile nach der von pao steht.
@@ -92,6 +98,41 @@ final class PhpunitProblemeAusgabe
         ));
     }
 
+    /**
+     * Parallellauf: Der Hauptprozess führt die Ergebnisse der Worker zusammen (laravel/pao legt sie im
+     * Driver ab); Events der Worker kommen hier nicht an. Die Zeile steht nach der von pao, weil der
+     * innere Shutdown-Callback erst während des Shutdowns registriert wird.
+     */
+    private static function fuerParatestRegistrieren(int|false $pid): void
+    {
+        register_shutdown_function(static function () use ($pid): void {
+            register_shutdown_function(static function () use ($pid): void {
+                try {
+                    if (getmypid() === $pid) {
+                        self::ausgeben(self::paratestErgebnis(), true);
+                    }
+                } catch (Throwable $fehler) {
+                    self::fehlerMelden($fehler);
+                }
+            });
+        });
+    }
+
+    private static function paratestErgebnis(): ?TestResult
+    {
+        $executionKlasse = 'Laravel\Pao\Execution';
+
+        if (! class_exists($executionKlasse) || ! $executionKlasse::running()) {
+            return null;
+        }
+
+        $driver = $executionKlasse::current()->driver;
+
+        return property_exists($driver, 'testResult') && $driver->testResult instanceof TestResult
+            ? $driver->testResult
+            : null;
+    }
+
     private static function istAgentenSitzung(): bool
     {
         if (filter_var($_SERVER['PAO_DISABLE'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
@@ -105,14 +146,16 @@ final class PhpunitProblemeAusgabe
         return class_exists(AgentDetector::class) && AgentDetector::detect()->isAgent;
     }
 
-    private static function ausgeben(): void
+    private static function ausgeben(?TestResult $result = null, bool $doppelteEntfernen = false): void
     {
-        if (! class_exists(TestResultFacade::class)) {
-            return;
-        }
+        if ($result === null) {
+            if (! class_exists(TestResultFacade::class)) {
+                return;
+            }
 
-        $result = TestResultFacade::result();
-        $zeile = self::zeile($result);
+            $result = TestResultFacade::result();
+        }
+        $zeile = self::zeile($result, $doppelteEntfernen);
 
         if ($zeile === null) {
             return;
@@ -132,7 +175,7 @@ final class PhpunitProblemeAusgabe
      *
      * @return array<string, mixed>|null null, wenn PHPUnit keine eigenen Probleme gemeldet hat
      */
-    private static function zeile(TestResult $result): ?array
+    private static function zeile(TestResult $result, bool $doppelteEntfernen = false): ?array
     {
         $zeile = ['tool' => 'phpunit', 'result' => null];
 
@@ -148,10 +191,17 @@ final class PhpunitProblemeAusgabe
 
             foreach ($eventsJeTest as $testName => $events) {
                 foreach ($events as $event) {
-                    $details[] = [
+                    $detail = [
                         'test' => self::testName($event, (string) $testName),
                         'message' => method_exists($event, 'message') ? (string) $event->message() : '',
                     ];
+
+                    // pao führt die Worker-Ergebnisse mit array_merge_recursive zusammen; das doppelt Events.
+                    if ($doppelteEntfernen && in_array($detail, $details, true)) {
+                        continue;
+                    }
+
+                    $details[] = $detail;
                 }
             }
 
