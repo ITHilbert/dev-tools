@@ -16,3 +16,5 @@ Abweichung aa8f7ffcc22929f85: Fehlalarm: Coder meldet „keine“
 Echtlauf: Tests grün (5/5) und Fixture-Lauf mit CLAUDECODE=1 über proc_open im Test; GATE GRÜN 20:44
 Review: ausstehend (am Ende des Stapels)
 Stand: T1 umgesetzt, GATE grün, Review am Ende.
+
+Review 0/2: 1 muss, 1 sollte, 3 kann (nicht freigegeben, AK4: Zeile nur bei Exit ≠ 0; Behebung: Zeile bei jedem PHPUnit-Problem, result nach Exit-Code). Sollte → Folge-Task #2434.
