@@ -46,6 +46,16 @@ final class PhpunitProblemeAusgabe
         'errors' => 'phpunit_errors_details',
     ];
 
+    /**
+     * Probleme des Runners selbst (kein Test): Feldname => Name der Getter-Methode von TestResult.
+     * Die Getter liefern eine flache Liste von Events ohne Testbezug.
+     */
+    private const RUNNER_ARTEN = [
+        'phpunit_runner_deprecations' => ['testRunnerTriggeredDeprecationEvents', 'phpunit_runner_deprecations_details'],
+        'phpunit_runner_notices' => ['testRunnerTriggeredNoticeEvents', 'phpunit_runner_notices_details'],
+        'phpunit_runner_warnings' => ['testRunnerTriggeredWarningEvents', 'phpunit_runner_warnings_details'],
+    ];
+
     public static function registrieren(mixed $argv): void
     {
         if (! is_array($argv) || $argv === [] || ! self::istAgentenSitzung()) {
@@ -147,6 +157,25 @@ final class PhpunitProblemeAusgabe
 
             $zeile['phpunit_'.$art] = count($eventsJeTest);
             $zeile[self::DETAIL_SCHLUESSEL[$art]] = $details;
+        }
+
+        foreach (self::RUNNER_ARTEN as $feld => [$methode, $detailFeld]) {
+            if (! method_exists($result, $methode)) {
+                continue;
+            }
+
+            /** @var list<object> $events */
+            $events = $result->{$methode}();
+
+            if ($events === []) {
+                continue;
+            }
+
+            $zeile[$feld] = count($events);
+            $zeile[$detailFeld] = array_map(
+                static fn (object $event): array => ['message' => method_exists($event, 'message') ? (string) $event->message() : ''],
+                array_values($events),
+            );
         }
 
         if (count($zeile) === 2) {
